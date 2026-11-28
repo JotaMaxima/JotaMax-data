@@ -145,6 +145,8 @@ Leé:
 
 Antes de los componentes cargá las skills frontend-design-guidelines y number-formatting. Si no existe brand.md, corré /brand-design primero.
 
+Para la landing y las animaciones de scroll cargá las skills lenis y cinematic-gsap-lenis-motion-system (están en .claude/skills, y las librerías lenis y gsap ya están en package.json). Usalas solo en la landing: las pantallas de transacciones quedan con scroll nativo, y todo respeta prefers-reduced-motion. Una sola instancia de Lenis en el layout raíz, manejada por el ticker de GSAP.
+
 Protocolo de contexto: proyecto Engram "solvex", tema "solvex/app/...". Retomá con mem_context y odd/tasks/app.md. Si te acercás al límite de contexto o terminás el día: pará, anotá estado y próximo paso en ## Log, mem_session_summary, engram sync --project solvex, commit de .engram/ y odd/tasks/app.md, push.
 
 Reglas:
