@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validación Solvex — 28/11/2026</title>
+<style>
+  :root { --bg:#fafaf8; --fg:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc; --bad:#b3261e; --warn:#a15c00; --ok:#1e6b3a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161615; --fg:#ecebe6; --muted:#9b9a94; --line:#2e2d2a; --bad:#f2827a; --warn:#e8b25c; --ok:#7fcf9a; } }
+  body { background:var(--bg); color:var(--fg); font:16px/1.55 system-ui, sans-serif; max-width:820px; margin:0 auto; padding:48px 24px; }
+  h1 { font-size:28px; margin:0 0 4px; } h2 { font-size:19px; margin:40px 0 12px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .verdict { border:1px solid var(--line); border-radius:10px; padding:16px 20px; }
+  .verdict strong { font-size:20px; }
+  table { width:100%; border-collapse:collapse; font-size:15px; } th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .bad { color:var(--bad); font-weight:600; } .warn { color:var(--warn); font-weight:600; } .ok { color:var(--ok); font-weight:600; }
+  code { font-size:14px; }
+  li { margin-bottom:6px; }
+</style>
+</head>
+<body>
+<h1>Validación Solvex</h1>
+<p class="sub">Revisión de la propuesta actualizada (commit 0586950) contra las bases del Hackatón Dev3pack · 28 de noviembre de 2026</p>
+
+<div class="verdict">
+  <strong>Veredicto: GO para el hackatón con 2 cambios obligatorios · "Go validate" como startup</strong>
+  <p>El diseño on-chain mejoró mucho. Todavía hay un requisito de las bases sin cumplir (video de 60 s) y un flujo de SolarExchange que se contradice. No hay señales de demanda de usuarios reales todavía.</p>
+  <p>Puntaje: 9/15 (fit del equipo 2 · velocidad del MVP 1 · distribución 2 · demanda 2 · ingresos 2). Confianza: 0,6.</p>
+</div>
+
+<h2>Requisitos de las bases</h2>
+<table>
+<tr><th>Requisito</th><th>Estado</th><th>Comentario</th></tr>
+<tr><td>Programa en Rust + Anchor en devnet</td><td class="ok">Cumple</td><td>Un solo programa, PDAs bien definidas.</td></tr>
+<tr><td>IDL publicado (Codama / solana-verify)</td><td class="warn">Parcial</td><td>Codama está en el stack, pero no figura como entregable en el alcance.</td></tr>
+<tr><td>Frontend con <code>@solana/kit</code> + RPC con límites</td><td class="ok">Cumple</td><td>Next.js + Kit + Helius.</td></tr>
+<tr><td>Repo público con CI en verde</td><td class="bad">Falta</td><td>No se menciona CI (GitHub Actions) en ningún documento.</td></tr>
+<tr><td>Tests LiteSVM desde el día 1</td><td class="ok">Cumple</td><td>Incluye adelantar el reloj para los vencimientos.</td></tr>
+<tr><td>Video demo de exactamente 60 s</td><td class="bad">No cumple</td><td>Sigue planeado en ≈ 3 minutos, con 5 pasos.</td></tr>
+<tr><td>README con modelo de datos y renta</td><td class="warn">Parcial</td><td>Solo se documenta la renta de <code>Boveda</code>. Faltan <code>Acuerdo</code>, <code>ReglaReparto</code>, <code>Politica</code> y las ATAs.</td></tr>
+<tr><td>Integración profunda (no solo transferencias / Jupiter)</td><td class="ok">Cumple</td><td>Lógica propia: liberación condicional, unanimidad, límites del agente.</td></tr>
+<tr><td>No ser un "Payment Hub" genérico</td><td class="warn">Riesgo</td><td>Tres módulos con prioridad 1 se leen como una wallet con pestañas.</td></tr>
+</table>
+
+<h2>Inconsistencias nuevas</h2>
+<table>
+<tr><th>#</th><th>Problema</th><th>Propuesta</th></tr>
+<tr><td>1</td><td>SolarExchange: <code>ejecutar_ruta</code> transfiere y <code>confirmar_entrega</code> también "libera los fondos". Si la plata ya salió, <code>reembolsar</code> no tiene qué devolver.</td><td>En el MVP, que solo <code>confirmar_entrega</code> mueva la plata (a la wallet de quien cobra) y que <code>ejecutar_ruta</code> solo registre la ruta elegida.</td></tr>
+<tr><td>2</td><td>"SolarSplit resuelve la deuda automáticamente": el programa no puede obligar a nadie a pagar.</td><td>Guardar <code>deuda</code> por miembro y sumarla a su cuota del período siguiente. Cambiar el texto a "la deuda queda registrada y se suma a la próxima cuota".</td></tr>
+<tr><td>3</td><td>Se nombran "días de gracia" pero ya no se definen. "El cliente decide si cancela": ¿quién es el cliente?</td><td>Definir <code>dias_gracia</code> en <code>Boveda</code> y quién puede cancelar (por ejemplo, cualquier miembro después de la gracia).</td></tr>
+<tr><td>4</td><td>SolarVault con retiro anticipado instantáneo: la regla desaparece y queda una wallet con etiqueta.</td><td>Mantener una espera (aunque sea de 24 h) o explicar qué aporta Vault sin restricción.</td></tr>
+<tr><td>5</td><td>"Alerta 5 días antes": es off-chain y no figura en el stack.</td><td>Indicar que la envía el backend (cron en Railway) leyendo el estado on-chain.</td></tr>
+<tr><td>6</td><td>"Al llegar, Solvex reparte solo", pero <code>repartir_cobro</code> la firma el dueño de la regla.</td><td>Hacer el reparto dentro de <code>confirmar_entrega</code>, que ya firma Lucía.</td></tr>
+<tr><td>7</td><td>Demo paso 1: ¿cómo entran 300 € en devnet?</td><td>Aclarar que se usa EURC de devnet o un mint de prueba.</td></tr>
+<tr><td>8</td><td>Fuentes: el link de Stablecoin Insider apunta a un perfil de LinkedIn; "USD 28 billones" sin verificar.</td><td>Reemplazar por la fuente original o quitar el dato.</td></tr>
+</table>
+
+<h2>Señales de demanda</h2>
+<ul>
+<li>Indirecta: Splitwise tiene ~950.000 usuarios activos por mes, así que dividir gastos tiene demanda probada (pero sin pago automático).</li>
+<li>Indirecta: el costo promedio de las remesas es de 6,49% (Banco Mundial).</li>
+<li><strong>Directa: ninguna.</strong> No hay entrevistas, lista de espera ni un grupo real que haya dicho "lo usaríamos".</li>
+</ul>
+
+<h2>Riesgos</h2>
+<table>
+<tr><th>Categoría</th><th>Riesgo</th><th>Severidad</th></tr>
+<tr><td>Equipo / tiempo</td><td>Tres módulos más un agente de IA como prioridad 1: es probable que no lleguen a terminar todo</td><td class="bad">Alta</td></tr>
+<tr><td>Bases</td><td>Video de 3 minutos y falta de CI: pueden descalificar o restar puntos</td><td class="bad">Alta</td></tr>
+<tr><td>Técnico</td><td>Flujo de fondos de Exchange contradictorio</td><td class="warn">Media</td></tr>
+<tr><td>Mercado</td><td>Que los propietarios acepten cobrar en USDC</td><td class="warn">Media</td></tr>
+<tr><td>Regulatorio</td><td>PSAV en Argentina si enrutan conversiones</td><td class="warn">Media (post-hackatón)</td></tr>
+</table>
+
+<h2>Próximos pasos</h2>
+<ol>
+<li>Reescribir el demo para un video de 60 s: un solo flujo de Split más el intento de desvío rechazado.</li>
+<li>Agregar CI (GitHub Actions: <code>anchor build</code> + tests LiteSVM) y el IDL publicado al alcance.</li>
+<li>Corregir el flujo de fondos de Exchange (inconsistencia 1).</li>
+<li>Completar la tabla de renta para todas las cuentas.</li>
+<li>Hablar con 5 grupos de convivientes y 1 propietario antes del pitch, para tener al menos 2 señales directas.</li>
+<li>Integrar en vez de construir: Jupiter para swaps, Solana Pay para QR y EURC/USDC existentes. La bóveda condicional sí requiere programa propio, y eso es lo que el jurado puntúa.</li>
+</ol>
+</body>
+</html>
