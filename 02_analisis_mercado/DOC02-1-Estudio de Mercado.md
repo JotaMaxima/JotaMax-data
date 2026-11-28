@@ -27,12 +27,12 @@
 
 ## 5.3 Competencia
 
-| Competidor | Qué hace | Qué le falta frente a Solar |
+| Competidor | Qué hace | Qué le falta frente a Solvex |
 | --- | --- | --- |
 | Splitwise, Tricount, Settle Up | Registran quién debe a quién | No mueven la plata: los pagos siguen siendo manuales |
 | SolSplit, Splitfare, "even" (hackathons) | Dividen cuentas y saldan en cripto | Saldan **después** de gastar; no juntan antes ni pagan solos al vencimiento |
 | Airtm, exchanges con P2P | Cuentas en dólares, conversión y retiro | Hay que abrir cuenta en su plataforma; comisiones por envío y retiro; sin negociación entre partes |
-| APIs de pagos con stablecoins (Bridge, BlindPay, Bitso Business, Conduit) | Convierten stablecoins en moneda local | Son infraestructura para empresas, no un producto para personas. **Para Solar son proveedores, no competidores** |
+| APIs de pagos con stablecoins (Bridge, BlindPay, Bitso Business, Conduit) | Convierten stablecoins en moneda local | Son infraestructura para empresas, no un producto para personas. **Para Solvex son proveedores, no competidores** |
 | Bancos y billeteras virtuales | Ahorro y transferencias en moneda local | Ahorro en moneda que pierde valor; reglas que puede cambiar la entidad |
 
 ## 5.4 Diferenciación
@@ -71,6 +71,6 @@
 | Regulación de proveedores de servicios de activos virtuales (en Argentina, registro PSAV ante la CNV) | Diseño sin custodia: la plata está en bóvedas que controla el programa, no la empresa. La conversión a moneda local la hacen proveedores con licencia. Consultar con un abogado antes de lanzar |
 | Bugs en el programa | Tests en LiteSVM desde el día 1, auditoría externa antes de mainnet y autoridad de actualización en multisig |
 | Agente de IA engañado (prompt injection) | El agente solo puede llamar a `ejecutar_ruta`, limitada por el programa |
-| Miembros que no pagan (SolarSplit) | Días de gracia, avisos y reembolso si se cancela |
+| Miembros que no pagan (SolarSplit) | Alerta 5 días antes, los demás pueden cubrir, deuda se resuelve automáticamente en el siguiente período. Si se cancela, reembolso |
 | Disponibilidad de rutas por país | Catálogo solo con rutas legales; mapa de demanda para sumar socios |
 | Dependencia de USDC | Soportar más de una stablecoin regulada a futuro |

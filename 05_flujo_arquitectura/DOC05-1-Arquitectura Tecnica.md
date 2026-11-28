@@ -17,7 +17,7 @@
 | Wallets | **Wallet Standard** (Phantom, Solflare, Backpack) | Conectar y firmar |
 | Pagos por QR | **Solana Pay** | Links y QR de cobro |
 | RPC | Proveedor como **Helius** (no el endpoint público) | Límites más altos y webhooks |
-| Automatización | **Tuk Tuk** (Helium) o un cron en el backend | Disparar `liberar` al vencimiento |
+| Automatización | **Cron en Railway** (vía principal); botón en la UI como respaldo | Disparar `liberar` al vencimiento |
 | Agente de IA | LLM con herramientas (*tool calling*) | Negociar el pago y elegir rutas en SolarExchange |
 | Backend | **Railway** | API, cron, webhooks de Helius y clave de sesión del agente |
 | Hosting del frontend | **Vercel** | Deploy del frontend en cada push |
@@ -27,7 +27,7 @@
 
 ```
                  ┌───────────────────────────────┐
-  Cobro externo  │        SolarExchange          │
+  Cobro externo  │           SolarExchange              │
   (EUR, USD...)  │  chat + agente elige la ruta  │
   ─────────────► │  escrow: llega o se devuelve  │
                  └───────────────┬───────────────┘
@@ -40,7 +40,7 @@
                      40%   │           │  20%
                            ▼           ▼
              ┌──────────────────┐  ┌──────────────────┐
-             │   SolarSplit     │  │   SolarVault     │
+             │     SolarSplit        │  │     SolarVault        │
              │  pozo "Depto 3B" │  │  meta "Notebook" │
              └────────┬─────────┘  └────────┬─────────┘
                       │ liberar             │ liberar
@@ -53,17 +53,17 @@
 ## 3.4 Estructura sugerida del repositorio
 
 ```
-solar/
+solvex/
 ├── anchor/
-│   ├── programs/solar/src/
+│   ├── programs/solvex/src/
 │   │   ├── lib.rs              # entrypoint e instrucciones
-│   │   ├── state/              # Boveda, Aporte, ReglaReparto, Acuerdo, Politica
+│   │   ├── state/              # Boveda, ReglaReparto, Acuerdo, Politica
 │   │   ├── instructions/       # una instrucción por archivo
 │   │   └── errors.rs
 │   └── tests/                  # LiteSVM
 ├── app/                        # Next.js + @solana/kit
 │   └── generated/              # cliente generado por Codama (no se edita a mano)
-├── agent/                      # agente de rutas (SolarExchange) + catálogo simulado
+├── agent/                      # agente de rutas (SolarExchange) + catálogo de rutas
 ├── backend/                    # cron de liberar, webhooks, API (Railway)
 ├── codama.json
 └── README.md

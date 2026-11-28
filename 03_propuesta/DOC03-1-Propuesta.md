@@ -1,21 +1,22 @@
-# Solar — Bóvedas programables en Solana
+# Solvex — Bóvedas programables en Solana
 
-> **Nombre provisorio.** Opciones en discusión: **SEV** (Split · Exchange · Vault) o **PACTO** (Pozo · Ahorro · Cambio · Transferencia · Objetivo).
 > Este documento es el contexto del proyecto para el hackathon de Solana: qué construimos, con qué tecnologías y por qué tiene mercado.
 
 ---
 
 ## Resumen
 
-Solar es una plataforma de **bóvedas programables** en Solana. Una bóveda guarda dólares digitales (USDC) y los libera **solo cuando se cumple una regla** que nadie puede saltar, ni siquiera la plataforma. Con esa única pieza resolvemos tres problemas:
+Solvex es una plataforma de **bóvedas programables** en Solana. Una bóveda guarda dólares digitales (USDC) y los libera **solo cuando se cumple una regla** que nadie puede saltar, ni siquiera la plataforma. Con esa única pieza resolvemos tres problemas:
 
 | Módulo | Problema que resuelve | Regla de la bóveda |
 | --- | --- | --- |
-| **SolarVault** | Ahorrar para una meta sin que la plata pierda valor ni se gaste antes de tiempo | Se libera al llegar a la fecha o al monto meta |
 | **SolarSplit** | Juntar plata en grupo (alquiler, servicios, viajes) sin perseguir a nadie | Paga sola al destinatario al vencimiento, si el pozo está completo |
+| **SolarVault** | Ahorrar para una meta sin que la plata pierda valor ni se gaste antes de tiempo | Se libera al llegar a la fecha o al monto meta |
 | **SolarExchange** | Cobrar o pagar entre países, en cualquier moneda, sin intermediarios caros | Se libera cuando el pago llega a destino; si falla, se devuelve |
 
-Los tres módulos se conectan: **un cobro que entra por SolarExchange se reparte automáticamente** entre el pozo del alquiler (SolarSplit) y una meta de ahorro (SolarVault).
+**SolarSplit, SolarVault y SolarExchange son las tres funcionalidades principales de la plataforma**, y las tres funcionan de punta a punta en la demo.
+
+Los módulos se conectan: **un cobro que entra por SolarExchange se reparte automáticamente** entre el pozo del alquiler (SolarSplit) y una meta de ahorro (SolarVault).
 
 ---
 
@@ -23,8 +24,8 @@ Los tres módulos se conectan: **un cobro que entra por SolarExchange se reparte
 
 En Latinoamérica, y especialmente en Argentina, manejar plata tiene tres fricciones que se repiten:
 
-1. **Ahorrar es difícil.** La moneda local pierde valor, y la plata disponible se termina gastando. Mucha gente ahorra fuera del sistema formal o no tiene cómo ahorrar en dólares de forma simple.
-2. **Juntar plata en grupo genera desconfianza.** En convivencias, viajes o proyectos, alguien tiene que cobrarle a los demás, adelantar plata o llevar la cuenta de quién pagó. Las apps actuales registran las deudas, pero no mueven la plata.
+1. **Juntar plata en grupo genera desconfianza.** En convivencias, viajes o proyectos, alguien tiene que cobrarle a los demás, adelantar plata o llevar la cuenta de quién pagó. Las apps actuales registran las deudas, pero no mueven la plata.
+2. **Ahorrar es difícil.** La moneda local pierde valor, y la plata disponible se termina gastando. Mucha gente ahorra fuera del sistema formal o no tiene cómo ahorrar en dólares de forma simple.
 3. **Cobrar del exterior es caro y lento.** Freelancers y familias pierden plata en comisiones y conversiones, y muchas veces dependen de intermediarios: un amigo que recibe y reenvía, o una cuenta en una fintech extranjera que no todos pueden o se animan a abrir.
 
 ---
@@ -33,31 +34,35 @@ En Latinoamérica, y especialmente en Argentina, manejar plata tiene tres fricci
 
 Las tres ideas son la misma cosa: **plata guardada en una bóveda de Solana que se libera solo cuando se cumple una regla**. Cambia quién aporta, quién recibe y qué condición libera los fondos. Por eso se construye **un solo programa en Rust**, no tres.
 
-| | SolarVault | SolarSplit | SolarExchange |
+| | SolarSplit | SolarVault | SolarExchange |
 | --- | --- | --- | --- |
-| Para qué | Ahorrar para una meta (una compra, un fondo de reserva) | Juntar entre varios un gasto recurrente | Cobrar o pagar entre países |
-| Quién aporta | Una persona | Varios miembros | Quien paga |
-| Quién recibe | La misma persona | Un destinatario fijo (por ejemplo, el propietario) | Quien cobra, por la ruta elegida |
-| Qué libera la plata | Llegar a la fecha o al monto meta | Fecha de vencimiento + pozo completo | Confirmación de que el pago llegó |
-| Si algo falla | Retiro anticipado con 48 h de espera | Días de gracia y aviso al grupo; si se cancela, cada uno recupera lo suyo | Reembolso a quien pagó u otra ruta |
-| Excedente | No aplica | Se devuelve a quien pagó de más o queda como saldo a favor | No aplica |
+| Para qué | Juntar entre varios un gasto recurrente | Ahorrar para una meta (una compra, un fondo de reserva) | Cobrar o pagar entre países |
+| Quién aporta | Varios miembros (máximo 10) | Una persona | Quien paga |
+| Quién recibe | Un destinatario fijo (por ejemplo, el propietario) | La misma persona | Quien cobra, por la ruta elegida |
+| Qué libera la plata | Fecha de vencimiento + pozo completo | Llegar a la fecha o al monto meta | Confirmación de quien cobra |
+| Si algo falla | Alerta 5 días antes; los demás pueden cubrir al deudor; si se cancela, cada uno recupera lo suyo | Retiro anticipado instantáneo | Reembolso automático si vence el plazo |
+| Excedente | Se devuelve a quien pagó de más o queda como saldo a favor | No aplica | No aplica |
 
-### 2.1 SolarVault — ahorro para una meta
+### 2.1 SolarSplit — pozo grupal que paga solo
+
+- Se crea un grupo (por ejemplo, **"Depto 3B"**) con miembros (máximo 10), la cuota de cada uno, el destinatario y la fecha de vencimiento. **Los miembros y cuotas quedan fijos** al crear el grupo.
+- Cada miembro deposita su cuota en USDC cuando quiere, incluso en partes.
+- Al vencimiento, si el pozo está completo, la bóveda **paga el total al destinatario** automáticamente.
+- **Alerta 5 días antes del cobro:** se informa a los que ya pagaron si quieren aportar dinero extra para completar el pago.
+- **Si alguien no pagó y otros cubrieron:** se informa al deudor que en el siguiente período deberá aportar lo suyo más lo que debe a quienes cubrieron. **SolarSplit resuelve la deuda automáticamente.**
+- **Si vencen los días de gracia y el pozo sigue incompleto:** el cliente decide si cancela. Si se cancela, cada miembro recupera exactamente lo que aportó.
+- **Caso especial, quien pagó de más:** el programa guarda cuánto aportó cada miembro dentro de la cuenta del grupo. Después del pago, el excedente **se reintegra a quien lo puso** o queda **como saldo a favor** para el período siguiente (se elige al crear el grupo).
+- **Recurrencia:** el grupo decide si es recurrente y define un período de tiempo.
+- **Seguridad:** cambiar el destinatario requiere la aprobación de **todos** los miembros. Así nadie puede desviar el pozo a su propia wallet.
+- **Para cambiar miembros en el MVP:** se cierra el grupo y se crea uno nuevo. En la UI, un botón "Duplicar grupo" copia los datos y deja editar.
+
+### 2.2 SolarVault — ahorro para una meta
 
 - El usuario crea una meta: nombre, monto objetivo y fecha (por ejemplo, "Notebook — USD 900 — marzo").
 - Hace aportes chicos y frecuentes. Como una transacción en Solana cuesta una fracción de centavo, los microaportes no pierden valor por comisiones.
 - **Conversión a dólar estable:** si aporta en SOL u otro token, se convierte a USDC en el momento con un exchange descentralizado (Jupiter). Los aportes en pesos requieren un proveedor que convierta moneda local a USDC (en el hackathon se simula).
-- La bóveda no se puede vaciar antes de tiempo. Para no dejar la plata atrapada, existe un **retiro anticipado con 48 h de espera**: frena el impulso sin bloquear una emergencia.
+- El retiro anticipado es **instantáneo**.
 - No es un producto de inversión: **no promete rendimientos** ni se presenta como plan de jubilación. Es ahorro en dólares digitales con reglas.
-
-### 2.2 SolarSplit — pozo grupal que paga solo
-
-- Se crea un grupo (por ejemplo, **"Depto 3B"**) con miembros, la cuota de cada uno, el destinatario y la fecha de vencimiento.
-- Cada miembro deposita su cuota en USDC cuando quiere, incluso en partes.
-- Al vencimiento, si el pozo está completo, la bóveda **paga el total al destinatario** automáticamente.
-- **Si alguien no pagó:** no se paga incompleto; se avisa al grupo y se abren días de gracia. Si el grupo cancela, cada miembro recupera exactamente lo que aportó.
-- **Caso especial, quien pagó de más:** el programa guarda cuánto aportó cada miembro. Después del pago, el excedente **se reintegra a quien lo puso** o queda **como saldo a favor** para el período siguiente (se elige al crear el grupo).
-- **Seguridad:** cambiar el destinatario requiere la aprobación de **todos** los miembros. Así nadie puede desviar el pozo a su propia wallet.
 
 ### 2.3 SolarExchange — cobros internacionales con un agente de IA
 
@@ -71,16 +76,20 @@ Un agente de IA hace llegar un pago de cualquier moneda a cualquier moneda y cue
 2. El agente arma 2 o 3 rutas y les muestra a los dos lo mismo: cuánto cuesta, cuánto llega y en cuánto tiempo. Ejemplo: euros por SEPA → EURC → USDC en Solana → pesos por transferencia a un CVU.
 3. Cuando los dos aceptan, se crea un **acuerdo de pago** en Solana con el monto, la ruta y un plazo. La cotización queda fija por unos minutos.
 4. Quien paga deposita por el medio que ya usa. La plata entra a una **bóveda escrow** que no controla ninguna de las partes, ni la empresa.
-5. El agente ejecuta la ruta **dentro de los límites del programa**. Cuando el proveedor de salida confirma la acreditación, el acuerdo se cierra.
-6. Si algo falla, el programa devuelve los fondos o el agente propone otra ruta.
+5. El agente ejecuta la ruta **dentro de los límites del programa**. `ejecutar_ruta` solo puede transferir a destinos permitidos guardados en `Politica` (la wallet de quien cobra o una dirección de depósito de un proveedor ligada a quien cobra) y tiene un monto máximo.
+6. **Quien cobra firma `confirmar_entrega`**, que libera los fondos y cierra el acuerdo. Si vence el plazo sin esa firma, cualquiera puede llamar `reembolsar` y la plata vuelve a quien pagó.
 
 **El agente nunca custodia la plata.** Decide la ruta, pero solo puede llamar a una instrucción (`ejecutar_ruta`) que el programa limita: destinos permitidos y montos máximos. Si alguien engaña al agente con instrucciones escondidas (prompt injection), igual no puede vaciar la bóveda.
+
+**Límite que hay que decir con honestidad en el pitch:** la parte on-chain no depende de confiar en nadie. La conversión a pesos (CVU) depende del proveedor con licencia, y ningún programa puede verificar una transferencia bancaria.
+
+**En el MVP:** la ruta termina on-chain, en la wallet de quien cobra. La garantía de "llega o se devuelve" se cumple completa dentro de Solana. La conversión a moneda local es un paso aparte que hace quien cobra con un proveedor con licencia.
 
 **Cuando no hay ruta:** el agente lo dice, ofrece alternativas (recibir USDC en una wallet, llegar a dólares en lugar de moneda local, o un intercambio P2P protegido por escrow) y registra el corredor pedido en un **mapa de demanda**, que después sirve para buscar alianzas con fintechs y bancos.
 
 ### 2.4 Cómo se conectan los módulos
 
-> **Lucía** es diseñadora en Argentina. Una clienta de España le paga 300 € por **SolarExchange**. Al llegar, Solar reparte el cobro solo: su parte del alquiler va al pozo de **"Depto 3B"** en SolarSplit y una parte va a su meta **"Notebook"** en SolarVault. A fin de mes, el pozo completo paga el alquiler al propietario.
+> **Lucía** es diseñadora en Argentina. Una clienta de España le paga 300 € por **SolarExchange**. Al llegar, Solvex reparte el cobro solo: su parte del alquiler va al pozo de **"Depto 3B"** en SolarSplit y una parte va a su meta **"Notebook"** en SolarVault. A fin de mes, el pozo completo paga el alquiler al propietario.
 
 Esa conexión (cobrar, repartir, ahorrar y pagar en un mismo flujo) es lo que no tiene ningún competidor que hace solo "dividir gastos" o solo "ahorro".
 
@@ -105,7 +114,7 @@ Esa conexión (cobrar, repartir, ahorrar y pagar en un mismo flujo) es lo que no
 | Wallets | **Wallet Standard** (Phantom, Solflare, Backpack) | Conectar y firmar |
 | Pagos por QR | **Solana Pay** | Links y QR de cobro |
 | RPC | Proveedor como **Helius** (no el endpoint público) | Límites más altos y webhooks |
-| Automatización | **Tuk Tuk** (Helium) o un cron en el backend | Disparar `liberar` al vencimiento |
+| Automatización | **Cron en Railway** (vía principal); botón en la UI como respaldo | Disparar `liberar` al vencimiento |
 | Agente de IA | LLM con herramientas (*tool calling*) | Negociar el pago y elegir rutas en SolarExchange |
 | Backend | **Railway** | API, cron, webhooks de Helius y clave de sesión del agente |
 | Hosting del frontend | **Vercel** | Deploy del frontend en cada push |
@@ -117,41 +126,46 @@ Esa conexión (cobrar, repartir, ahorrar y pagar en un mismo flujo) es lo que no
 
 | Cuenta | Semillas (PDA) | Qué guarda |
 | --- | --- | --- |
-| `Boveda` | `["boveda", creador, id]` | Tipo (`Vault`, `Split`, `Exchange`), miembros, destinatario, monto meta, fecha, estado, modo de excedente |
-| `Aporte` | `["aporte", boveda, miembro]` | Cuánto aportó cada miembro en el período |
-| `ReglaReparto` | `["reparto", owner]` | Cómo se divide un cobro entrante entre bóvedas (por ejemplo, 40% alquiler y 20% meta) |
+| `Boveda` | `["boveda", creador, id]` | Tipo (`SolarVault`, `SolarSplit`, `SolarExchange`), miembros (máximo 10) con sus cuotas y aporte acumulado, destinatario, monto meta, fecha, estado, modo de excedente |
+| `ReglaReparto` | `["reparto", owner]` | Cómo se divide un cobro entrante entre bóvedas (por ejemplo, 40% alquiler y 20% meta). Máximo 3 o 4 destinos |
 | `Acuerdo` | `["acuerdo", pagador, id]` | Monto, monedas, ruta elegida, plazo y estado (SolarExchange) |
 | `Politica` | `["politica", boveda]` | Destinos permitidos y límites del agente |
 | Cuenta de USDC de la bóveda | ATA de la PDA `Boveda` | Los fondos; solo el programa puede moverlos |
+
+**Renta:** el creador del grupo paga toda la renta de la PDA al crear la bóveda y la recupera al cerrar el grupo.
 
 **Instrucciones:**
 
 | Instrucción | Quién la llama | Qué valida |
 | --- | --- | --- |
-| `crear_boveda` | Usuario | Tipo, miembros, cuotas, fecha y destinatario válidos |
+| `crear_boveda` | Usuario | Tipo, miembros (máximo 10), cuotas, fecha y destinatario válidos |
 | `aportar` | Miembro | Que sea miembro y que el monto sea mayor que 0 |
-| `repartir_cobro` | Programa / usuario | Porcentajes de la regla que suman 100% |
-| `liberar` | **Cualquiera** (cron o Tuk Tuk) | Que se cumpla la regla: fecha alcanzada y pozo completo, o meta alcanzada |
+| `repartir_cobro` | **Dueño de la regla** (`regla.owner`) | Porcentajes de la regla que suman 100% y cada destino coincide con la regla |
+| `liberar` | **Cualquiera** (cron en Railway o botón de la UI) | Que se cumpla la regla: fecha alcanzada y pozo completo, o meta alcanzada. **Idempotente:** cambia el estado a `Liberada` y rechaza un segundo llamado |
 | `reintegrar_excedente` | Cualquiera, después de `liberar` | Devuelve a cada miembro lo que puso de más |
 | `reembolsar` | Miembros / programa | Cancelación o ruta fallida: cada uno recupera lo suyo |
-| `solicitar_retiro_anticipado` / `retirar` | Dueño (Vault) | Espera de 48 h cumplida |
+| `retirar` | Dueño (SolarVault) | Retiro anticipado instantáneo |
 | `crear_acuerdo` / `aceptar_acuerdo` | Pagador y cobrador | Que ambas partes firmen |
-| `ejecutar_ruta` | **Solo el agente** | Destino en la lista permitida y monto dentro del límite |
-| `confirmar_entrega` | Proveedor / backend | Cierra el acuerdo |
+| `ejecutar_ruta` | **Solo el agente** | Destino en la lista permitida (`Politica`) y monto dentro del límite |
+| `confirmar_entrega` | **Quien cobra** (`acuerdo.cobrador`) | `require!(signer == acuerdo.cobrador)` más comparación de `Clock` para el plazo. Libera los fondos y cierra el acuerdo. Si vence el plazo sin esta firma, `reembolsar` devuelve la plata a quien pagó |
 | `proponer_destinatario` / `aprobar_destinatario` | Miembros | El cambio solo aplica con la aprobación de todos |
 
 **Reglas de diseño:**
 
 - Montos siempre en enteros (`u64`, unidades mínimas de USDC). Nunca `f64` para dinero.
 - Errores con `#[error_code]` y validaciones con `require!`.
+- Una sola cuenta `Boveda` por grupo: los datos de los miembros (cuota y aporte acumulado) van adentro. No hay cuenta `Aporte` separada.
+- Tope fijo de 10 miembros por grupo para que el tamaño de la cuenta `Boveda` sea conocido y la renta se pueda calcular de antemano.
 - Un programa de Solana **no se ejecuta solo en una fecha**: `liberar` lo dispara cualquiera, pero el programa solo lo acepta si se cumple la regla. Por eso quien dispara no puede hacer trampa.
+- `liberar` es **idempotente**: cambia el estado a `Liberada` y rechaza un segundo llamado. No importa si el cron y un usuario lo disparan al mismo tiempo.
+- En SolarExchange, `confirmar_entrega` la firma quien cobra, no el backend ni un proveedor. Así es literalmente cierto que "la empresa no controla el escrow".
 - Las keypairs nunca se suben al repositorio.
 
 ### 3.3 Flujo general
 
 ```
                  ┌───────────────────────────────┐
-  Cobro externo  │        SolarExchange          │
+  Cobro externo  │           SolarExchange              │
   (EUR, USD...)  │  chat + agente elige la ruta  │
   ─────────────► │  escrow: llega o se devuelve  │
                  └───────────────┬───────────────┘
@@ -164,7 +178,7 @@ Esa conexión (cobrar, repartir, ahorrar y pagar en un mismo flujo) es lo que no
                      40%   │           │  20%
                            ▼           ▼
              ┌──────────────────┐  ┌──────────────────┐
-             │   SolarSplit     │  │   SolarVault     │
+             │     SolarSplit        │  │     SolarVault        │
              │  pozo "Depto 3B" │  │  meta "Notebook" │
              └────────┬─────────┘  └────────┬─────────┘
                       │ liberar             │ liberar
@@ -177,17 +191,17 @@ Esa conexión (cobrar, repartir, ahorrar y pagar en un mismo flujo) es lo que no
 ### 3.4 Estructura sugerida del repositorio
 
 ```
-solar/
+solvex/
 ├── anchor/
-│   ├── programs/solar/src/
+│   ├── programs/solvex/src/
 │   │   ├── lib.rs              # entrypoint e instrucciones
-│   │   ├── state/              # Boveda, Aporte, ReglaReparto, Acuerdo, Politica
+│   │   ├── state/              # Boveda, ReglaReparto, Acuerdo, Politica
 │   │   ├── instructions/       # una instrucción por archivo
 │   │   └── errors.rs
 │   └── tests/                  # LiteSVM
 ├── app/                        # Next.js + @solana/kit
 │   └── generated/              # cliente generado por Codama (no se edita a mano)
-├── agent/                      # agente de rutas (SolarExchange) + catálogo simulado
+├── agent/                      # agente de rutas (SolarExchange) + catálogo de rutas
 ├── backend/                    # cron de liberar, webhooks, API (Railway)
 ├── codama.json
 └── README.md
@@ -197,21 +211,20 @@ solar/
 
 ## 4. Alcance del hackathon y demo
 
-Tres productos completos no entran en un hackathon; uno bien hecho, sí. Orden de prioridades:
+Las tres funcionalidades principales funcionan de punta a punta en la demo. Orden de prioridades:
 
-1. **Prioridad 1:** programa de bóvedas con **SolarVault y SolarSplit** funcionando de punta a punta en devnet, con tests en LiteSVM.
+1. **Prioridad 1:** programa de bóvedas con **SolarSplit, SolarVault y SolarExchange** funcionando de punta a punta en devnet, con tests en LiteSVM.
 2. **Prioridad 2:** `repartir_cobro`, para que un cobro alimente las otras bóvedas.
-3. **Prioridad 3:** **SolarExchange** con el agente y un catálogo de rutas simulado (con los rieles reales: SEPA, Pix, SPEI, CVU).
+3. **Prioridad 3:** catálogo de rutas de SolarExchange con los rieles reales (SEPA, Pix, SPEI, CVU).
 
-**Demo (≈ 3 minutos):**
+**Demo (≈ 3 minutos) — se graba en pantalla y se edita:**
 
-1. Lucía recibe 300 € de una clienta en España (SolarExchange: el agente muestra rutas, ambas partes aceptan, el pago entra al escrow y se acredita).
+1. Lucía recibe 300 € de una clienta en España (SolarExchange: el agente muestra rutas, ambas partes aceptan, el pago entra al escrow y quien cobra firma `confirmar_entrega`).
 2. El cobro se reparte solo: parte al pozo "Depto 3B" y parte a la meta "Notebook".
 3. Sus compañeros de departamento depositan su cuota en partes; uno paga de más.
 4. Llega el vencimiento (configurado 2 minutos en el futuro): el pozo paga el alquiler al propietario y el excedente vuelve a quien pagó de más.
 5. Cierre de seguridad: se intenta que el agente "mande todo a otra wallet" y el programa lo rechaza en vivo.
 
-Si SolarExchange no llega a tiempo, la demo funciona igual con un cobro simulado que entra y se reparte.
 
 ---
 
@@ -244,12 +257,12 @@ Si SolarExchange no llega a tiempo, la demo funciona igual con un cobro simulado
 
 ### 5.3 Competencia
 
-| Competidor | Qué hace | Qué le falta frente a Solar |
+| Competidor | Qué hace | Qué le falta frente a Solvex |
 | --- | --- | --- |
 | Splitwise, Tricount, Settle Up | Registran quién debe a quién | No mueven la plata: los pagos siguen siendo manuales |
 | SolSplit, Splitfare, "even" (hackathons) | Dividen cuentas y saldan en cripto | Saldan **después** de gastar; no juntan antes ni pagan solos al vencimiento |
 | Airtm, exchanges con P2P | Cuentas en dólares, conversión y retiro | Hay que abrir cuenta en su plataforma; comisiones por envío y retiro; sin negociación entre partes |
-| APIs de pagos con stablecoins (Bridge, BlindPay, Bitso Business, Conduit) | Convierten stablecoins en moneda local | Son infraestructura para empresas, no un producto para personas. **Para Solar son proveedores, no competidores** |
+| APIs de pagos con stablecoins (Bridge, BlindPay, Bitso Business, Conduit) | Convierten stablecoins en moneda local | Son infraestructura para empresas, no un producto para personas. **Para Solvex son proveedores, no competidores** |
 | Bancos y billeteras virtuales | Ahorro y transferencias en moneda local | Ahorro en moneda que pierde valor; reglas que puede cambiar la entidad |
 
 ### 5.4 Diferenciación
@@ -288,7 +301,7 @@ Si SolarExchange no llega a tiempo, la demo funciona igual con un cobro simulado
 | Regulación de proveedores de servicios de activos virtuales (en Argentina, registro PSAV ante la CNV) | Diseño sin custodia: la plata está en bóvedas que controla el programa, no la empresa. La conversión a moneda local la hacen proveedores con licencia. Consultar con un abogado antes de lanzar |
 | Bugs en el programa | Tests en LiteSVM desde el día 1, auditoría externa antes de mainnet y autoridad de actualización en multisig |
 | Agente de IA engañado (prompt injection) | El agente solo puede llamar a `ejecutar_ruta`, limitada por el programa |
-| Miembros que no pagan (SolarSplit) | Días de gracia, avisos y reembolso si se cancela |
+| Miembros que no pagan (SolarSplit) | Alerta 5 días antes, los demás pueden cubrir, deuda se resuelve automáticamente en el siguiente período. Si se cancela, reembolso |
 | Disponibilidad de rutas por país | Catálogo solo con rutas legales; mapa de demanda para sumar socios |
 | Dependencia de USDC | Soportar más de una stablecoin regulada a futuro |
 
@@ -301,6 +314,9 @@ Si SolarExchange no llega a tiempo, la demo funciona igual con un cobro simulado
 3. Ir a exchanges y fintechs locales para cubrir los corredores sin ruta del mapa de demanda.
 4. Bancos: entrar por redes que ya conectan instituciones financieras con stablecoins, como la red de pagos de Circle (CPN), primero a través de un socio con licencia.
 5. Auditoría del programa y lanzamiento en mainnet.
+6. **Tuk Tuk** como automatización on-chain para disparar `liberar` (reemplaza el cron en Railway).
+7. Mecanismo de propuestas genérico para cambiar miembros de un grupo SolarSplit: una cuenta `Propuesta` con tipos `CambiarDestinatario`, `AgregarMiembro` y `QuitarMiembro`. Las cuotas se recalculan en la misma propuesta y el programa valida que la suma siga cubriendo el monto total. El cambio se aplica al cierre del período.
+8. Sumar como segundo firmante de `confirmar_entrega` la confirmación del proveedor de salida (vía webhook) si el volumen lo justifica.
 
 ---
 
