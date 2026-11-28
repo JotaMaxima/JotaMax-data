@@ -5,9 +5,8 @@
 | Indicador | Dato | Por qué importa |
 | --- | --- | --- |
 | Stablecoins en circulación (mundo) | USD 315.000 M en el primer trimestre de 2026, récord ([Yahoo Finance / Cryptonews](https://finance.yahoo.com/markets/crypto/articles/stablecoin-crypto-supply-hits-315b-122608768.html)) | El dólar digital es infraestructura masiva, no un nicho |
-| Volumen de transacciones con stablecoins | Más de USD 28 billones en el primer trimestre de 2026, más que Visa y Mastercard juntas (misma fuente) | Ya se usan para pagar, no solo para especular |
+| Volumen de transacciones con stablecoins | Más de USD 28 billones en el primer trimestre de 2026 (misma fuente) | Ya se usan para pagar, no solo para especular |
 | Stablecoins en Solana | Récord de USD 17.300 M (25 sep 2026); Solana es la tercera red en stablecoins ([Solana Compass](https://solanacompass.com/news/solana-stablecoin-supply-hits-new-all-time-high-of-173b)) | Hay liquidez en USDC en la red que usamos |
-| Stablecoins en Latinoamérica | USD 324.000 M movidos en 2025, +89% anual ([Stablecoin Insider](https://mx.linkedin.com/in/gabroit/de)) | La región es el laboratorio mundial del dólar digital |
 | Argentina | 1 de cada 5 personas usa cripto ([a16z crypto](https://a16zcrypto.com/posts/article/how-argentina-uses-crypto-5-charts)) | Mercado de prueba natural para el equipo |
 | Remesas a países de ingreso bajo y medio | USD 728.600 M en 2025; Latinoamérica y el Caribe recibieron USD 168.600 M, la región que más creció ([FIDA / IFAD](https://www.ifad.org/en/w/news/remittances-nearly-doubled-in-a-decade-to-reach-us-729-billion-in-2025-new-ifad-report-finds)) | Mercado directo de SolarExchange |
 | Costo promedio de una remesa | 6,49% del monto para enviar USD 200 ([Banco Mundial](https://remittanceprices.worldbank.org)); la meta de la ONU es 3% | Hay margen para cobrar una comisión y aun así ser más barato |
@@ -36,6 +35,8 @@
 | Bancos y billeteras virtuales | Ahorro y transferencias en moneda local | Ahorro en moneda que pierde valor; reglas que puede cambiar la entidad |
 
 ## 5.4 Diferenciación
+
+**Por qué no es un "Payment Hub" genérico:** Solvex no es una wallet que transfiere USDC. Su núcleo es lógica on-chain propia: plata que se libera solo si se cumple una regla, aprobación unánime para cambiar el destinatario, deudas registradas on-chain y un agente de IA con límites que impone el programa, no el backend.
 
 1. **Juntar antes y pagar solo**, en lugar de anotar deudas.
 2. **Reglas que nadie puede cambiar**, ni la plataforma: la confianza está en el código, no en una persona.
@@ -71,6 +72,6 @@
 | Regulación de proveedores de servicios de activos virtuales (en Argentina, registro PSAV ante la CNV) | Diseño sin custodia: la plata está en bóvedas que controla el programa, no la empresa. La conversión a moneda local la hacen proveedores con licencia. Consultar con un abogado antes de lanzar |
 | Bugs en el programa | Tests en LiteSVM desde el día 1, auditoría externa antes de mainnet y autoridad de actualización en multisig |
 | Agente de IA engañado (prompt injection) | El agente solo puede llamar a `ejecutar_ruta`, limitada por el programa |
-| Miembros que no pagan (SolarSplit) | Alerta 5 días antes, los demás pueden cubrir, deuda se resuelve automáticamente en el siguiente período. Si se cancela, reembolso |
+| Miembros que no pagan (SolarSplit) | Alerta 5 días antes (off-chain), los demás pueden cubrir y la deuda queda registrada on-chain y se suma a la próxima cuota. Tras los días de gracia, cualquier miembro puede cancelar y hay reembolso |
 | Disponibilidad de rutas por país | Catálogo solo con rutas legales; mapa de demanda para sumar socios |
 | Dependencia de USDC | Soportar más de una stablecoin regulada a futuro |

@@ -40,7 +40,7 @@ Las tres ideas son la misma cosa: **plata guardada en una bóveda de Solana que 
 | Quién aporta | Varios miembros (máximo 10) | Una persona | Quien paga |
 | Quién recibe | Un destinatario fijo (por ejemplo, el propietario) | La misma persona | Quien cobra, por la ruta elegida |
 | Qué libera la plata | Fecha de vencimiento + pozo completo | Llegar a la fecha o al monto meta | Confirmación de quien cobra |
-| Si algo falla | Alerta 5 días antes; los demás pueden cubrir al deudor; si se cancela, cada uno recupera lo suyo | Retiro anticipado instantáneo | Reembolso automático si vence el plazo |
+| Si algo falla | Alerta 5 días antes (off-chain); los demás pueden cubrir al deudor y la deuda se suma a su próxima cuota; tras los días de gracia, cualquier miembro puede cancelar y cada uno recupera lo suyo | Retiro anticipado instantáneo | Reembolso automático si vence el plazo |
 | Excedente | Se devuelve a quien pagó de más o queda como saldo a favor | No aplica | No aplica |
 
 ### 2.1 SolarSplit — pozo grupal que paga solo
@@ -48,9 +48,10 @@ Las tres ideas son la misma cosa: **plata guardada en una bóveda de Solana que 
 - Se crea un grupo (por ejemplo, **"Depto 3B"**) con miembros (máximo 10), la cuota de cada uno, el destinatario y la fecha de vencimiento. **Los miembros y cuotas quedan fijos** al crear el grupo.
 - Cada miembro deposita su cuota en USDC cuando quiere, incluso en partes.
 - Al vencimiento, si el pozo está completo, la bóveda **paga el total al destinatario** automáticamente.
-- **Alerta 5 días antes del cobro:** se informa a los que ya pagaron si quieren aportar dinero extra para completar el pago.
-- **Si alguien no pagó y otros cubrieron:** se informa al deudor que en el siguiente período deberá aportar lo suyo más lo que debe a quienes cubrieron. **SolarSplit resuelve la deuda automáticamente.**
-- **Si vencen los días de gracia y el pozo sigue incompleto:** el cliente decide si cancela. Si se cancela, cada miembro recupera exactamente lo que aportó.
+- **Alerta 5 días antes del cobro:** el backend (cron en Railway) lee el estado on-chain del grupo y envía una notificación (email o push) a los que ya pagaron, preguntando si quieren aportar dinero extra para completar el pago. Es una notificación off-chain: no mueve fondos.
+- **Si alguien no pagó y otros cubrieron:** el programa registra la deuda en el campo `deuda` del miembro y suma ese monto a su cuota del período siguiente. Lo que pusieron de más quienes cubrieron queda como `saldo_favor` y se descuenta de su próxima cuota. El programa no puede obligar a nadie a pagar: **la deuda queda registrada on-chain, a la vista de todos, y se cobra en la próxima cuota.**
+- **Días de gracia:** al crear el grupo se define `dias_gracia` (por ejemplo, 3). Durante la gracia, `liberar` sigue funcionando apenas el pozo se completa.
+- **Si vencen los días de gracia y el pozo sigue incompleto:** cualquier miembro puede llamar `cancelar`. Si se cancela, cada miembro recupera exactamente lo que aportó.
 - **Caso especial, quien pagó de más:** el programa guarda cuánto aportó cada miembro dentro de la cuenta del grupo. Después del pago, el excedente **se reintegra a quien lo puso** o queda **como saldo a favor** para el período siguiente (se elige al crear el grupo).
 - **Recurrencia:** el grupo decide si es recurrente y define un período de tiempo.
 - **Seguridad:** cambiar el destinatario requiere la aprobación de **todos** los miembros. Así nadie puede desviar el pozo a su propia wallet.
@@ -76,8 +77,8 @@ Un agente de IA hace llegar un pago de cualquier moneda a cualquier moneda y cue
 2. El agente arma 2 o 3 rutas y les muestra a los dos lo mismo: cuánto cuesta, cuánto llega y en cuánto tiempo. Ejemplo: euros por SEPA → EURC → USDC en Solana → pesos por transferencia a un CVU.
 3. Cuando los dos aceptan, se crea un **acuerdo de pago** en Solana con el monto, la ruta y un plazo. La cotización queda fija por unos minutos.
 4. Quien paga deposita por el medio que ya usa. La plata entra a una **bóveda escrow** que no controla ninguna de las partes, ni la empresa.
-5. El agente ejecuta la ruta **dentro de los límites del programa**. `ejecutar_ruta` solo puede transferir a destinos permitidos guardados en `Politica` (la wallet de quien cobra o una dirección de depósito de un proveedor ligada a quien cobra) y tiene un monto máximo.
-6. **Quien cobra firma `confirmar_entrega`**, que libera los fondos y cierra el acuerdo. Si vence el plazo sin esa firma, cualquiera puede llamar `reembolsar` y la plata vuelve a quien pagó.
+5. El agente elige la ruta y llama `ejecutar_ruta`, que **solo la registra en el `Acuerdo` y no mueve fondos**. El programa valida que el destino esté en la lista permitida de `Politica` (la wallet de quien cobra o una dirección de depósito de un proveedor ligada a quien cobra) y que el monto no supere el máximo.
+6. **Quien cobra firma `confirmar_entrega`**: es la **única instrucción que saca la plata del escrow**. La envía al destino registrado en el paso 5 y cierra el acuerdo. Si quien cobra tiene una `ReglaReparto`, el reparto se hace en la misma transacción. Si vence el plazo sin esa firma, cualquiera puede llamar `reembolsar` y la plata, que sigue entera en el escrow, vuelve a quien pagó.
 
 **El agente nunca custodia la plata.** Decide la ruta, pero solo puede llamar a una instrucción (`ejecutar_ruta`) que el programa limita: destinos permitidos y montos máximos. Si alguien engaña al agente con instrucciones escondidas (prompt injection), igual no puede vaciar la bóveda.
 
@@ -126,13 +127,24 @@ Esa conexión (cobrar, repartir, ahorrar y pagar en un mismo flujo) es lo que no
 
 | Cuenta | Semillas (PDA) | Qué guarda |
 | --- | --- | --- |
-| `Boveda` | `["boveda", creador, id]` | Tipo (`SolarVault`, `SolarSplit`, `SolarExchange`), miembros (máximo 10) con sus cuotas y aporte acumulado, destinatario, monto meta, fecha, estado, modo de excedente |
+| `Boveda` | `["boveda", creador, id]` | Tipo (`SolarVault`, `SolarSplit`, `SolarExchange`), miembros (máximo 10) con su cuota, aporte acumulado, `deuda` y `saldo_favor`; destinatario, monto meta, fecha, `dias_gracia`, estado, modo de excedente |
 | `ReglaReparto` | `["reparto", owner]` | Cómo se divide un cobro entrante entre bóvedas (por ejemplo, 40% alquiler y 20% meta). Máximo 3 o 4 destinos |
 | `Acuerdo` | `["acuerdo", pagador, id]` | Monto, monedas, ruta elegida, plazo y estado (SolarExchange) |
 | `Politica` | `["politica", boveda]` | Destinos permitidos y límites del agente |
 | Cuenta de USDC de la bóveda | ATA de la PDA `Boveda` | Los fondos; solo el programa puede moverlos |
 
-**Renta:** el creador del grupo paga toda la renta de la PDA al crear la bóveda y la recupera al cerrar el grupo.
+**Renta (exención de renta):** cada cuenta guarda el mínimo de SOL que la deja exenta de renta, calculado con `Rent::get()?.minimum_balance(tamaño)` (≈ (128 + bytes) × 6.960 lamports). No es un gasto: se devuelve entero al cerrar la cuenta.
+
+| Cuenta | Tamaño aprox. | Renta aprox. | Quién paga | Cuándo se cierra y a quién vuelve |
+| --- | --- | --- | --- | --- |
+| `Boveda` (10 miembros) | ~690 bytes | ~0,0057 SOL | Creador | `cerrar_boveda`, al creador |
+| Cuenta de USDC de la bóveda | 165 bytes | ~0,0020 SOL | Creador | `cerrar_boveda`, al creador |
+| `Politica` | ~180 bytes | ~0,0021 SOL | Creador de la bóveda | `cerrar_boveda`, al creador |
+| `ReglaReparto` (4 destinos) | ~180 bytes | ~0,0021 SOL | Dueño de la regla | `cerrar_regla`, al dueño |
+| `Acuerdo` | ~200 bytes | ~0,0023 SOL | Quien paga | `confirmar_entrega` o `reembolsar`, a quien paga |
+| Cuenta de USDC del escrow del acuerdo | 165 bytes | ~0,0020 SOL | Quien paga | `confirmar_entrega` o `reembolsar`, a quien paga |
+
+Los miembros de un grupo solo necesitan USDC para aportar: no pagan renta. Los tamaños exactos se miden en un test de LiteSVM y se actualizan en el README.
 
 **Instrucciones:**
 
@@ -143,11 +155,13 @@ Esa conexión (cobrar, repartir, ahorrar y pagar en un mismo flujo) es lo que no
 | `repartir_cobro` | **Dueño de la regla** (`regla.owner`) | Porcentajes de la regla que suman 100% y cada destino coincide con la regla |
 | `liberar` | **Cualquiera** (cron en Railway o botón de la UI) | Que se cumpla la regla: fecha alcanzada y pozo completo, o meta alcanzada. **Idempotente:** cambia el estado a `Liberada` y rechaza un segundo llamado |
 | `reintegrar_excedente` | Cualquiera, después de `liberar` | Devuelve a cada miembro lo que puso de más |
-| `reembolsar` | Miembros / programa | Cancelación o ruta fallida: cada uno recupera lo suyo |
+| `cancelar` | **Cualquier miembro** (SolarSplit) | Que haya pasado `vencimiento + dias_gracia` y el pozo siga incompleto. Cambia el estado a `Cancelada` |
+| `reembolsar` | Miembros / cualquiera | Grupo cancelado o acuerdo vencido sin `confirmar_entrega`: cada uno recupera lo suyo |
+| `cerrar_boveda` | Creador | Saldo de la cuenta de USDC en 0. Cierra la cuenta de USDC, `Politica` y `Boveda` y devuelve la renta al creador |
 | `retirar` | Dueño (SolarVault) | Retiro anticipado instantáneo |
 | `crear_acuerdo` / `aceptar_acuerdo` | Pagador y cobrador | Que ambas partes firmen |
-| `ejecutar_ruta` | **Solo el agente** | Destino en la lista permitida (`Politica`) y monto dentro del límite |
-| `confirmar_entrega` | **Quien cobra** (`acuerdo.cobrador`) | `require!(signer == acuerdo.cobrador)` más comparación de `Clock` para el plazo. Libera los fondos y cierra el acuerdo. Si vence el plazo sin esta firma, `reembolsar` devuelve la plata a quien pagó |
+| `ejecutar_ruta` | **Solo el agente** | Destino en la lista permitida (`Politica`) y monto dentro del límite. **Solo registra la ruta en el `Acuerdo`; no mueve fondos** |
+| `confirmar_entrega` | **Quien cobra** (`acuerdo.cobrador`) | `require!(signer == acuerdo.cobrador)` más comparación de `Clock` para el plazo. **Única instrucción que mueve la plata del escrow**: la envía al destino registrado por `ejecutar_ruta` y, si existe `ReglaReparto` de quien cobra, reparte en la misma transacción. Cierra el acuerdo. Si vence el plazo sin esta firma, `reembolsar` devuelve la plata, que sigue entera en el escrow, a quien pagó |
 | `proponer_destinatario` / `aprobar_destinatario` | Miembros | El cambio solo aplica con la aprobación de todos |
 
 **Reglas de diseño:**
@@ -211,19 +225,32 @@ solvex/
 
 ## 4. Alcance del hackathon y demo
 
-Las tres funcionalidades principales funcionan de punta a punta en la demo. Orden de prioridades:
+Las tres funcionalidades principales funcionan de punta a punta en la demo. **Entregables obligatorios de las bases:**
+
+- Programa en Rust + Anchor desplegado en devnet.
+- IDL publicado: generado por Anchor, cliente TypeScript con Codama y programa verificado con `solana-verify` para inspeccionarlo en el explorador.
+- Repositorio público en GitHub con CI en verde: GitHub Actions corre `anchor build` y los tests de LiteSVM en cada push y pull request.
+- Frontend con `@solana/kit` y RPC de Helius.
+- Video demo de 60 segundos exactos.
+- README con el modelo de datos (cuentas y PDAs) y la tabla de renta.
+
+Orden de prioridades:
 
 1. **Prioridad 1:** programa de bóvedas con **SolarSplit, SolarVault y SolarExchange** funcionando de punta a punta en devnet, con tests en LiteSVM.
 2. **Prioridad 2:** `repartir_cobro`, para que un cobro alimente las otras bóvedas.
 3. **Prioridad 3:** catálogo de rutas de SolarExchange con los rieles reales (SEPA, Pix, SPEI, CVU).
 
-**Demo (≈ 3 minutos) — se graba en pantalla y se edita:**
+**Video demo (60 segundos exactos, requisito de las bases) — transacciones reales en devnet:**
 
-1. Lucía recibe 300 € de una clienta en España (SolarExchange: el agente muestra rutas, ambas partes aceptan, el pago entra al escrow y quien cobra firma `confirmar_entrega`).
-2. El cobro se reparte solo: parte al pozo "Depto 3B" y parte a la meta "Notebook".
-3. Sus compañeros de departamento depositan su cuota en partes; uno paga de más.
-4. Llega el vencimiento (configurado 2 minutos en el futuro): el pozo paga el alquiler al propietario y el excedente vuelve a quien pagó de más.
-5. Cierre de seguridad: se intenta que el agente "mande todo a otra wallet" y el programa lo rechaza en vivo.
+1. **0–10 s:** se crea el grupo "Depto 3B" (3 miembros, alquiler de 300 USDC, vencimiento configurado 2 minutos en el futuro).
+2. **10–25 s:** Lucía recibe un cobro por SolarExchange (EURC de devnet). Firma `confirmar_entrega` y, en la misma transacción, el cobro se reparte entre el pozo "Depto 3B" y su meta "Notebook" en SolarVault.
+3. **25–40 s:** sus compañeros depositan su cuota en partes; uno paga de más.
+4. **40–50 s:** llega el vencimiento: `liberar` paga el alquiler al propietario y `reintegrar_excedente` devuelve lo extra a quien pagó de más.
+5. **50–60 s:** cierre de seguridad: se intenta que el agente "mande todo a otra wallet" y el programa rechaza la transacción.
+
+Cada paso muestra la firma de la transacción en el explorador de bloques. El tramo de espera del vencimiento se corta en la edición, pero las transacciones son reales.
+
+**Demo extendida (≈ 3 minutos):** solo para el pitch en vivo; incluye la conversación con el agente y la comparación de rutas.
 
 
 ---
@@ -235,9 +262,8 @@ Las tres funcionalidades principales funcionan de punta a punta en la demo. Orde
 | Indicador | Dato | Por qué importa |
 | --- | --- | --- |
 | Stablecoins en circulación (mundo) | USD 315.000 M en el primer trimestre de 2026, récord ([Yahoo Finance / Cryptonews](https://finance.yahoo.com/markets/crypto/articles/stablecoin-crypto-supply-hits-315b-122608768.html)) | El dólar digital es infraestructura masiva, no un nicho |
-| Volumen de transacciones con stablecoins | Más de USD 28 billones en el primer trimestre de 2026, más que Visa y Mastercard juntas (misma fuente) | Ya se usan para pagar, no solo para especular |
+| Volumen de transacciones con stablecoins | Más de USD 28 billones en el primer trimestre de 2026 (misma fuente) | Ya se usan para pagar, no solo para especular |
 | Stablecoins en Solana | Récord de USD 17.300 M (25 sep 2026); Solana es la tercera red en stablecoins ([Solana Compass](https://solanacompass.com/news/solana-stablecoin-supply-hits-new-all-time-high-of-173b)) | Hay liquidez en USDC en la red que usamos |
-| Stablecoins en Latinoamérica | USD 324.000 M movidos en 2025, +89% anual ([Stablecoin Insider](https://mx.linkedin.com/in/gabroit/de)) | La región es el laboratorio mundial del dólar digital |
 | Argentina | 1 de cada 5 personas usa cripto ([a16z crypto](https://a16zcrypto.com/posts/article/how-argentina-uses-crypto-5-charts)) | Mercado de prueba natural para el equipo |
 | Remesas a países de ingreso bajo y medio | USD 728.600 M en 2025; Latinoamérica y el Caribe recibieron USD 168.600 M, la región que más creció ([FIDA / IFAD](https://www.ifad.org/en/w/news/remittances-nearly-doubled-in-a-decade-to-reach-us-729-billion-in-2025-new-ifad-report-finds)) | Mercado directo de SolarExchange |
 | Costo promedio de una remesa | 6,49% del monto para enviar USD 200 ([Banco Mundial](https://remittanceprices.worldbank.org)); la meta de la ONU es 3% | Hay margen para cobrar una comisión y aun así ser más barato |
@@ -266,6 +292,8 @@ Las tres funcionalidades principales funcionan de punta a punta en la demo. Orde
 | Bancos y billeteras virtuales | Ahorro y transferencias en moneda local | Ahorro en moneda que pierde valor; reglas que puede cambiar la entidad |
 
 ### 5.4 Diferenciación
+
+**Por qué no es un "Payment Hub" genérico:** Solvex no es una wallet que transfiere USDC. Su núcleo es lógica on-chain propia: plata que se libera solo si se cumple una regla, aprobación unánime para cambiar el destinatario, deudas registradas on-chain y un agente de IA con límites que impone el programa, no el backend.
 
 1. **Juntar antes y pagar solo**, en lugar de anotar deudas.
 2. **Reglas que nadie puede cambiar**, ni la plataforma: la confianza está en el código, no en una persona.
@@ -301,7 +329,7 @@ Las tres funcionalidades principales funcionan de punta a punta en la demo. Orde
 | Regulación de proveedores de servicios de activos virtuales (en Argentina, registro PSAV ante la CNV) | Diseño sin custodia: la plata está en bóvedas que controla el programa, no la empresa. La conversión a moneda local la hacen proveedores con licencia. Consultar con un abogado antes de lanzar |
 | Bugs en el programa | Tests en LiteSVM desde el día 1, auditoría externa antes de mainnet y autoridad de actualización en multisig |
 | Agente de IA engañado (prompt injection) | El agente solo puede llamar a `ejecutar_ruta`, limitada por el programa |
-| Miembros que no pagan (SolarSplit) | Alerta 5 días antes, los demás pueden cubrir, deuda se resuelve automáticamente en el siguiente período. Si se cancela, reembolso |
+| Miembros que no pagan (SolarSplit) | Alerta 5 días antes (off-chain), los demás pueden cubrir y la deuda queda registrada on-chain y se suma a la próxima cuota. Tras los días de gracia, cualquier miembro puede cancelar y hay reembolso |
 | Disponibilidad de rutas por país | Catálogo solo con rutas legales; mapa de demanda para sumar socios |
 | Dependencia de USDC | Soportar más de una stablecoin regulada a futuro |
 
@@ -328,7 +356,6 @@ Las tres funcionalidades principales funcionan de punta a punta en la demo. Orde
 - FIDA / IFAD — [Remittances nearly doubled in a decade to reach US$729 billion in 2025](https://www.ifad.org/en/w/news/remittances-nearly-doubled-in-a-decade-to-reach-us-729-billion-in-2025-new-ifad-report-finds)
 - Yahoo Finance / Cryptonews — [Stablecoin supply hits $315B in Q1](https://finance.yahoo.com/markets/crypto/articles/stablecoin-crypto-supply-hits-315b-122608768.html)
 - Solana Compass — [Solana stablecoin supply hits new all-time high of $17.3B](https://solanacompass.com/news/solana-stablecoin-supply-hits-new-all-time-high-of-173b)
-- Stablecoin Insider — [The LATAM Stablecoin Economy 2026 (resumen)](https://mx.linkedin.com/in/gabroit/de)
 - a16z crypto — [How Argentina uses stablecoins, in 5 charts](https://a16zcrypto.com/posts/article/how-argentina-uses-crypto-5-charts)
 - AppGoblin — [Splitwise (Android)](https://appgoblin.info/apps/com.Splitwise.SplitwiseMobile)
 - Helium / Solana Compass — [Tuk Tuk: on-chain cron jobs](https://solanacompass.com/learn/accelerate-25/scale-or-die-at-accelerate-2025-tuk-tuk-on-chain-cron-jobs)

@@ -40,7 +40,7 @@ Las tres ideas son la misma cosa: **plata guardada en una bóveda de Solana que 
 | Quién aporta | Varios miembros (máximo 10) | Una persona | Quien paga |
 | Quién recibe | Un destinatario fijo (por ejemplo, el propietario) | La misma persona | Quien cobra, por la ruta elegida |
 | Qué libera la plata | Fecha de vencimiento + pozo completo | Llegar a la fecha o al monto meta | Confirmación de quien cobra |
-| Si algo falla | Alerta 5 días antes; los demás pueden cubrir al deudor; si se cancela, cada uno recupera lo suyo | Retiro anticipado instantáneo | Reembolso automático si vence el plazo |
+| Si algo falla | Alerta 5 días antes (off-chain); los demás pueden cubrir al deudor y la deuda se suma a su próxima cuota; tras los días de gracia, cualquier miembro puede cancelar y cada uno recupera lo suyo | Retiro anticipado instantáneo | Reembolso automático si vence el plazo |
 | Excedente | Se devuelve a quien pagó de más o queda como saldo a favor | No aplica | No aplica |
 
 ### 2.1 SolarSplit — pozo grupal que paga solo
@@ -48,9 +48,10 @@ Las tres ideas son la misma cosa: **plata guardada en una bóveda de Solana que 
 - Se crea un grupo (por ejemplo, **"Depto 3B"**) con miembros (máximo 10), la cuota de cada uno, el destinatario y la fecha de vencimiento. **Los miembros y cuotas quedan fijos** al crear el grupo.
 - Cada miembro deposita su cuota en USDC cuando quiere, incluso en partes.
 - Al vencimiento, si el pozo está completo, la bóveda **paga el total al destinatario** automáticamente.
-- **Alerta 5 días antes del cobro:** se informa a los que ya pagaron si quieren aportar dinero extra para completar el pago.
-- **Si alguien no pagó y otros cubrieron:** se informa al deudor que en el siguiente período deberá aportar lo suyo más lo que debe a quienes cubrieron. **SolarSplit resuelve la deuda automáticamente.**
-- **Si vencen los días de gracia y el pozo sigue incompleto:** el cliente decide si cancela. Si se cancela, cada miembro recupera exactamente lo que aportó.
+- **Alerta 5 días antes del cobro:** el backend (cron en Railway) lee el estado on-chain del grupo y envía una notificación (email o push) a los que ya pagaron, preguntando si quieren aportar dinero extra para completar el pago. Es una notificación off-chain: no mueve fondos.
+- **Si alguien no pagó y otros cubrieron:** el programa registra la deuda en el campo `deuda` del miembro y suma ese monto a su cuota del período siguiente. Lo que pusieron de más quienes cubrieron queda como `saldo_favor` y se descuenta de su próxima cuota. El programa no puede obligar a nadie a pagar: **la deuda queda registrada on-chain, a la vista de todos, y se cobra en la próxima cuota.**
+- **Días de gracia:** al crear el grupo se define `dias_gracia` (por ejemplo, 3). Durante la gracia, `liberar` sigue funcionando apenas el pozo se completa.
+- **Si vencen los días de gracia y el pozo sigue incompleto:** cualquier miembro puede llamar `cancelar`. Si se cancela, cada miembro recupera exactamente lo que aportó.
 - **Caso especial, quien pagó de más:** el programa guarda cuánto aportó cada miembro dentro de la cuenta del grupo. Después del pago, el excedente **se reintegra a quien lo puso** o queda **como saldo a favor** para el período siguiente (se elige al crear el grupo).
 - **Recurrencia:** el grupo decide si es recurrente y define un período de tiempo.
 - **Seguridad:** cambiar el destinatario requiere la aprobación de **todos** los miembros. Así nadie puede desviar el pozo a su propia wallet.
@@ -76,8 +77,8 @@ Un agente de IA hace llegar un pago de cualquier moneda a cualquier moneda y cue
 2. El agente arma 2 o 3 rutas y les muestra a los dos lo mismo: cuánto cuesta, cuánto llega y en cuánto tiempo. Ejemplo: euros por SEPA → EURC → USDC en Solana → pesos por transferencia a un CVU.
 3. Cuando los dos aceptan, se crea un **acuerdo de pago** en Solana con el monto, la ruta y un plazo. La cotización queda fija por unos minutos.
 4. Quien paga deposita por el medio que ya usa. La plata entra a una **bóveda escrow** que no controla ninguna de las partes, ni la empresa.
-5. El agente ejecuta la ruta **dentro de los límites del programa**. `ejecutar_ruta` solo puede transferir a destinos permitidos guardados en `Politica` (la wallet de quien cobra o una dirección de depósito de un proveedor ligada a quien cobra) y tiene un monto máximo.
-6. **Quien cobra firma `confirmar_entrega`**, que libera los fondos y cierra el acuerdo. Si vence el plazo sin esa firma, cualquiera puede llamar `reembolsar` y la plata vuelve a quien pagó.
+5. El agente elige la ruta y llama `ejecutar_ruta`, que **solo la registra en el `Acuerdo` y no mueve fondos**. El programa valida que el destino esté en la lista permitida de `Politica` (la wallet de quien cobra o una dirección de depósito de un proveedor ligada a quien cobra) y que el monto no supere el máximo.
+6. **Quien cobra firma `confirmar_entrega`**: es la **única instrucción que saca la plata del escrow**. La envía al destino registrado en el paso 5 y cierra el acuerdo. Si quien cobra tiene una `ReglaReparto`, el reparto se hace en la misma transacción. Si vence el plazo sin esa firma, cualquiera puede llamar `reembolsar` y la plata, que sigue entera en el escrow, vuelve a quien pagó.
 
 **El agente nunca custodia la plata.** Decide la ruta, pero solo puede llamar a una instrucción (`ejecutar_ruta`) que el programa limita: destinos permitidos y montos máximos. Si alguien engaña al agente con instrucciones escondidas (prompt injection), igual no puede vaciar la bóveda.
 
