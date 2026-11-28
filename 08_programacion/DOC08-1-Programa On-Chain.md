@@ -35,7 +35,8 @@ Los miembros de un grupo solo necesitan USDC para aportar: no pagan renta. Los t
 | `cancelar` | **Cualquier miembro** (SolarSplit) | Que haya pasado `vencimiento + dias_gracia` y el pozo siga incompleto. Cambia el estado a `Cancelada` |
 | `reembolsar` | Miembros / cualquiera | Grupo cancelado o acuerdo vencido sin `confirmar_entrega`: cada uno recupera lo suyo |
 | `cerrar_boveda` | Creador | Saldo de la cuenta de USDC en 0. Cierra la cuenta de USDC, `Politica` y `Boveda` y devuelve la renta al creador |
-| `retirar` | Dueño (SolarVault) | Retiro anticipado instantáneo |
+| `cerrar_regla` | Dueño de la regla (`regla.owner`) | Que sea el dueño. Cierra `ReglaReparto` y le devuelve la renta |
+| `retirar` | Dueño (SolarVault) | Que sea el dueño. Retiro instantáneo |
 | `crear_acuerdo` / `aceptar_acuerdo` | Pagador y cobrador | Que ambas partes firmen |
 | `ejecutar_ruta` | **Solo el agente** | Destino en la lista permitida (`Politica`) y monto dentro del límite. **Solo registra la ruta en el `Acuerdo`; no mueve fondos** |
 | `confirmar_entrega` | **Quien cobra** (`acuerdo.cobrador`) | `require!(signer == acuerdo.cobrador)` más comparación de `Clock` para el plazo. **Única instrucción que mueve la plata del escrow**: la envía al destino registrado por `ejecutar_ruta` y, si existe `ReglaReparto` de quien cobra, reparte en la misma transacción. Cierra el acuerdo. Si vence el plazo sin esta firma, `reembolsar` devuelve la plata, que sigue entera en el escrow, a quien pagó |

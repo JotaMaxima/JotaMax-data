@@ -39,10 +39,11 @@
 **Por qué no es un "Payment Hub" genérico:** Solvex no es una wallet que transfiere USDC. Su núcleo es lógica on-chain propia: plata que se libera solo si se cumple una regla, aprobación unánime para cambiar el destinatario, deudas registradas on-chain y un agente de IA con límites que impone el programa, no el backend.
 
 1. **Juntar antes y pagar solo**, en lugar de anotar deudas.
-2. **Reglas que nadie puede cambiar**, ni la plataforma: la confianza está en el código, no en una persona.
-3. **Un flujo completo**: cobrar, repartir, ahorrar y pagar en el mismo producto.
-4. **Agente que compara proveedores** como un buscador de vuelos, sin custodiar la plata.
-5. **Costos de centavos**: microaportes sin comisiones que se coman el ahorro.
+2. **Ahorro que se llena solo:** cada cobro se reparte automáticamente y una parte va a la meta de SolarVault, sin acción del usuario.
+3. **Reglas que nadie puede cambiar**, ni la plataforma: la confianza está en el código, no en una persona.
+4. **Un flujo completo**: cobrar, repartir, ahorrar y pagar en el mismo producto.
+5. **Agente que compara proveedores** como un buscador de vuelos, sin custodiar la plata.
+6. **Costos de centavos**: microaportes sin comisiones que se coman el ahorro.
 
 ## 5.5 Modelo de negocio
 

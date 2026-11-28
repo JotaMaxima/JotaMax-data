@@ -40,7 +40,7 @@ Las tres ideas son la misma cosa: **plata guardada en una bóveda de Solana que 
 | Quién aporta | Varios miembros (máximo 10) | Una persona | Quien paga |
 | Quién recibe | Un destinatario fijo (por ejemplo, el propietario) | La misma persona | Quien cobra, por la ruta elegida |
 | Qué libera la plata | Fecha de vencimiento + pozo completo | Llegar a la fecha o al monto meta | Confirmación de quien cobra |
-| Si algo falla | Alerta 5 días antes (off-chain); los demás pueden cubrir al deudor y la deuda se suma a su próxima cuota; tras los días de gracia, cualquier miembro puede cancelar y cada uno recupera lo suyo | Retiro anticipado instantáneo | Reembolso automático si vence el plazo |
+| Si algo falla | Alerta 5 días antes (off-chain); los demás pueden cubrir al deudor y la deuda se suma a su próxima cuota; tras los días de gracia, cualquier miembro puede cancelar y cada uno recupera lo suyo | Retiro instantáneo; el ahorro entra solo por `repartir_cobro` | Reembolso automático si vence el plazo |
 | Excedente | Se devuelve a quien pagó de más o queda como saldo a favor | No aplica | No aplica |
 
 ### 2.1 SolarSplit — pozo grupal que paga solo
@@ -57,12 +57,13 @@ Las tres ideas son la misma cosa: **plata guardada en una bóveda de Solana que 
 - **Seguridad:** cambiar el destinatario requiere la aprobación de **todos** los miembros. Así nadie puede desviar el pozo a su propia wallet.
 - **Para cambiar miembros en el MVP:** se cierra el grupo y se crea uno nuevo. En la UI, un botón "Duplicar grupo" copia los datos y deja editar.
 
-### 2.2 SolarVault — ahorro para una meta
+### 2.2 SolarVault — ahorro que se llena solo
 
 - El usuario crea una meta: nombre, monto objetivo y fecha (por ejemplo, "Notebook — USD 900 — marzo").
 - Hace aportes chicos y frecuentes. Como una transacción en Solana cuesta una fracción de centavo, los microaportes no pierden valor por comisiones.
 - **Conversión a dólar estable:** si aporta en SOL u otro token, se convierte a USDC en el momento con un exchange descentralizado (Jupiter). Los aportes en pesos requieren un proveedor que convierta moneda local a USDC (en el hackathon se simula).
-- El retiro anticipado es **instantáneo**.
+- **Ahorro automático desde el reparto (diferencial frente a una wallet):** SolarVault es destino de `repartir_cobro`. Cada cobro que entra (por ejemplo, por SolarExchange) separa solo un porcentaje para la meta, según la `ReglaReparto` del usuario, en la misma transacción y sin que tenga que hacer nada. Una wallet recibe la plata; SolarVault **ahorra primero, en automático** ("págate a vos primero").
+- El retiro es **instantáneo**: el diferencial no está en bloquear la salida, sino en cómo entra la plata.
 - No es un producto de inversión: **no promete rendimientos** ni se presenta como plan de jubilación. Es ahorro en dólares digitales con reglas.
 
 ### 2.3 SolarExchange — cobros internacionales con un agente de IA
@@ -158,7 +159,8 @@ Los miembros de un grupo solo necesitan USDC para aportar: no pagan renta. Los t
 | `cancelar` | **Cualquier miembro** (SolarSplit) | Que haya pasado `vencimiento + dias_gracia` y el pozo siga incompleto. Cambia el estado a `Cancelada` |
 | `reembolsar` | Miembros / cualquiera | Grupo cancelado o acuerdo vencido sin `confirmar_entrega`: cada uno recupera lo suyo |
 | `cerrar_boveda` | Creador | Saldo de la cuenta de USDC en 0. Cierra la cuenta de USDC, `Politica` y `Boveda` y devuelve la renta al creador |
-| `retirar` | Dueño (SolarVault) | Retiro anticipado instantáneo |
+| `cerrar_regla` | Dueño de la regla (`regla.owner`) | Que sea el dueño. Cierra `ReglaReparto` y le devuelve la renta |
+| `retirar` | Dueño (SolarVault) | Que sea el dueño. Retiro instantáneo |
 | `crear_acuerdo` / `aceptar_acuerdo` | Pagador y cobrador | Que ambas partes firmen |
 | `ejecutar_ruta` | **Solo el agente** | Destino en la lista permitida (`Politica`) y monto dentro del límite. **Solo registra la ruta en el `Acuerdo`; no mueve fondos** |
 | `confirmar_entrega` | **Quien cobra** (`acuerdo.cobrador`) | `require!(signer == acuerdo.cobrador)` más comparación de `Clock` para el plazo. **Única instrucción que mueve la plata del escrow**: la envía al destino registrado por `ejecutar_ruta` y, si existe `ReglaReparto` de quien cobra, reparte en la misma transacción. Cierra el acuerdo. Si vence el plazo sin esta firma, `reembolsar` devuelve la plata, que sigue entera en el escrow, a quien pagó |
@@ -296,10 +298,11 @@ Cada paso muestra la firma de la transacción en el explorador de bloques. El tr
 **Por qué no es un "Payment Hub" genérico:** Solvex no es una wallet que transfiere USDC. Su núcleo es lógica on-chain propia: plata que se libera solo si se cumple una regla, aprobación unánime para cambiar el destinatario, deudas registradas on-chain y un agente de IA con límites que impone el programa, no el backend.
 
 1. **Juntar antes y pagar solo**, en lugar de anotar deudas.
-2. **Reglas que nadie puede cambiar**, ni la plataforma: la confianza está en el código, no en una persona.
-3. **Un flujo completo**: cobrar, repartir, ahorrar y pagar en el mismo producto.
-4. **Agente que compara proveedores** como un buscador de vuelos, sin custodiar la plata.
-5. **Costos de centavos**: microaportes sin comisiones que se coman el ahorro.
+2. **Ahorro que se llena solo:** cada cobro se reparte automáticamente y una parte va a la meta de SolarVault, sin acción del usuario.
+3. **Reglas que nadie puede cambiar**, ni la plataforma: la confianza está en el código, no en una persona.
+4. **Un flujo completo**: cobrar, repartir, ahorrar y pagar en el mismo producto.
+5. **Agente que compara proveedores** como un buscador de vuelos, sin custodiar la plata.
+6. **Costos de centavos**: microaportes sin comisiones que se coman el ahorro.
 
 ### 5.5 Modelo de negocio
 

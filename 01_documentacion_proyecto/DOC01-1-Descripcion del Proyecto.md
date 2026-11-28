@@ -40,7 +40,7 @@ Las tres ideas son la misma cosa: **plata guardada en una bóveda de Solana que 
 | Quién aporta | Varios miembros (máximo 10) | Una persona | Quien paga |
 | Quién recibe | Un destinatario fijo (por ejemplo, el propietario) | La misma persona | Quien cobra, por la ruta elegida |
 | Qué libera la plata | Fecha de vencimiento + pozo completo | Llegar a la fecha o al monto meta | Confirmación de quien cobra |
-| Si algo falla | Alerta 5 días antes (off-chain); los demás pueden cubrir al deudor y la deuda se suma a su próxima cuota; tras los días de gracia, cualquier miembro puede cancelar y cada uno recupera lo suyo | Retiro anticipado instantáneo | Reembolso automático si vence el plazo |
+| Si algo falla | Alerta 5 días antes (off-chain); los demás pueden cubrir al deudor y la deuda se suma a su próxima cuota; tras los días de gracia, cualquier miembro puede cancelar y cada uno recupera lo suyo | Retiro instantáneo; el ahorro entra solo por `repartir_cobro` | Reembolso automático si vence el plazo |
 | Excedente | Se devuelve a quien pagó de más o queda como saldo a favor | No aplica | No aplica |
 
 ### 2.1 SolarSplit — pozo grupal que paga solo
@@ -57,12 +57,13 @@ Las tres ideas son la misma cosa: **plata guardada en una bóveda de Solana que 
 - **Seguridad:** cambiar el destinatario requiere la aprobación de **todos** los miembros. Así nadie puede desviar el pozo a su propia wallet.
 - **Para cambiar miembros en el MVP:** se cierra el grupo y se crea uno nuevo. En la UI, un botón "Duplicar grupo" copia los datos y deja editar.
 
-### 2.2 SolarVault — ahorro para una meta
+### 2.2 SolarVault — ahorro que se llena solo
 
 - El usuario crea una meta: nombre, monto objetivo y fecha (por ejemplo, "Notebook — USD 900 — marzo").
 - Hace aportes chicos y frecuentes. Como una transacción en Solana cuesta una fracción de centavo, los microaportes no pierden valor por comisiones.
 - **Conversión a dólar estable:** si aporta en SOL u otro token, se convierte a USDC en el momento con un exchange descentralizado (Jupiter). Los aportes en pesos requieren un proveedor que convierta moneda local a USDC (en el hackathon se simula).
-- El retiro anticipado es **instantáneo**.
+- **Ahorro automático desde el reparto (diferencial frente a una wallet):** SolarVault es destino de `repartir_cobro`. Cada cobro que entra (por ejemplo, por SolarExchange) separa solo un porcentaje para la meta, según la `ReglaReparto` del usuario, en la misma transacción y sin que tenga que hacer nada. Una wallet recibe la plata; SolarVault **ahorra primero, en automático** ("págate a vos primero").
+- El retiro es **instantáneo**: el diferencial no está en bloquear la salida, sino en cómo entra la plata.
 - No es un producto de inversión: **no promete rendimientos** ni se presenta como plan de jubilación. Es ahorro en dólares digitales con reglas.
 
 ### 2.3 SolarExchange — cobros internacionales con un agente de IA
