@@ -147,6 +147,8 @@ Antes de los componentes cargá las skills frontend-design-guidelines y number-f
 
 Para la landing y las animaciones de scroll cargá las skills lenis y cinematic-gsap-lenis-motion-system (están en .claude/skills, y las librerías lenis y gsap ya están en package.json). Usalas solo en la landing: las pantallas de transacciones quedan con scroll nativo, y todo respeta prefers-reduced-motion. Una sola instancia de Lenis en el layout raíz, manejada por el ticker de GSAP.
 
+Para cualquier animación con GSAP cargá también las skills oficiales gsap-core, gsap-react, gsap-scrolltrigger, gsap-timeline, gsap-plugins, gsap-performance y gsap-utils. En React usá siempre el hook useGSAP de @gsap/react (limpia las animaciones al desmontar), nunca useEffect con gsap suelto.
+
 Protocolo de contexto: proyecto Engram "solvex", tema "solvex/app/...". Retomá con mem_context y odd/tasks/app.md. Si te acercás al límite de contexto o terminás el día: pará, anotá estado y próximo paso en ## Log, mem_session_summary, engram sync --project solvex, commit de .engram/ y odd/tasks/app.md, push.
 
 Reglas:
