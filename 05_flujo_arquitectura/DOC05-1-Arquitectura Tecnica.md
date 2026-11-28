@@ -13,6 +13,7 @@
 | Conversión on-chain | **Jupiter** | SOL/EURC → USDC al aportar |
 | Frontend | **Next.js + React** | Interfaz web |
 | Animación | **Lenis** + **GSAP** (ScrollTrigger) + **@gsap/react** (`useGSAP`) | Scroll suave y animaciones de scroll en la landing; las pantallas de transacciones usan scroll nativo |
+| Animación de UI | **Motion** (`motion/react`) | Transiciones de componentes en la app: entrada y salida, layout, estados de carga y confirmación de transacciones |
 | SDK cliente | **`@solana/kit`** | RPC, transacciones y firmas desde TypeScript |
 | Cliente tipado | **Codama** | Genera el cliente TypeScript a partir del IDL; nada se arma a mano |
 | Wallets | **Wallet Standard** (Phantom, Solflare, Backpack) | Conectar y firmar |

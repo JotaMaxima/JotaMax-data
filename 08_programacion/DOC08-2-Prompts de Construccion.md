@@ -33,7 +33,7 @@ Cada prompt incluye este bloque. Sirve para cortar en cualquier momento y que ot
 - **Al acercarse al límite de contexto (o al terminar el día):** parar, anotar en `## Log` el estado y el próximo paso exacto, `mem_session_summary`, `engram sync --project solvex`, commit de `.engram/` y del `odd/tasks/<area>.md`, push de la rama.
 - **Para retomar:** `mem_context` → `mem_search` del área → leer `odd/tasks/<area>.md` → seguir la próxima tarea pendiente.
 
-Preparación de cada integrante: clonar los dos repos uno al lado del otro y abrir Claude Code dentro de `solvex-app`. Los prompts usan rutas relativas (`../JotaMax-data/...`).
+Preparación de cada integrante: clonar los dos repos uno al lado del otro y abrir Claude Code dentro de `solvex-app`. Los prompts usan rutas relativas (`../JotaMax-data/...`). La primera vez que abras Claude Code en `solvex-app`, aprobá el servidor MCP `motion` que declara `.mcp.json` (es gratis y no pide clave).
 
 ```bash
 git clone https://github.com/JotaMaxima/solvex-app.git && git clone https://github.com/JotaMaxima/JotaMax-data.git
@@ -148,6 +148,8 @@ Antes de los componentes cargá las skills frontend-design-guidelines y number-f
 Para la landing y las animaciones de scroll cargá las skills lenis y cinematic-gsap-lenis-motion-system (están en .claude/skills, y las librerías lenis y gsap ya están en package.json). Usalas solo en la landing: las pantallas de transacciones quedan con scroll nativo, y todo respeta prefers-reduced-motion. Una sola instancia de Lenis en el layout raíz, manejada por el ticker de GSAP.
 
 Para cualquier animación con GSAP cargá también las skills oficiales gsap-core, gsap-react, gsap-scrolltrigger, gsap-timeline, gsap-plugins, gsap-performance y gsap-utils. En React usá siempre el hook useGSAP de @gsap/react (limpia las animaciones al desmontar), nunca useEffect con gsap suelto.
+
+Para las animaciones de la app (entrada y salida de componentes, layout, modales, estados de una transacción) usá Motion (motion/react) y cargá la skill motion, que lee la API actual desde el servidor MCP de Motion. Reparto fijo para no mezclar motores: GSAP + Lenis solo en la landing; Motion en las pantallas de la app. Un mismo elemento nunca lo animan los dos.
 
 Protocolo de contexto: proyecto Engram "solvex", tema "solvex/app/...". Retomá con mem_context y odd/tasks/app.md. Si te acercás al límite de contexto o terminás el día: pará, anotá estado y próximo paso en ## Log, mem_session_summary, engram sync --project solvex, commit de .engram/ y odd/tasks/app.md, push.
 
